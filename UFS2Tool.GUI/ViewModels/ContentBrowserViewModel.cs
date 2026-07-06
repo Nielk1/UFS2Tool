@@ -70,11 +70,6 @@ public partial class ContentBrowserViewModel(ObservableCollection<string> output
             _outputLog.Add("[Browser] Please specify an image file path.");
             return;
         }
-        if (!File.Exists(ImagePath))
-        {
-            _outputLog.Add($"[Browser] Image file not found: '{ImagePath}'.");
-            return;
-        }
 
         IsRunning = true;
         StatusText = "";
@@ -84,7 +79,8 @@ public partial class ContentBrowserViewModel(ObservableCollection<string> output
             ObservableCollection<FileTreeNodeItem> rootChildren = [];
             await Task.Run(() =>
             {
-                using var image = new Ufs2Image(ImagePath, readOnly: true);
+                (string path, int partition) = Ufs2Image.CheckIsPartitionPath(ImagePath);
+                using var image = new Ufs2Image(path, partition: partition, readOnly: true);
                 var entries = image.ListDirectory(Ufs2Constants.RootInode);
                 foreach (var entry in entries)
                 {
@@ -128,7 +124,8 @@ public partial class ContentBrowserViewModel(ObservableCollection<string> output
     public async Task ExpandNodeAsync(FileTreeNodeItem node)
     {
         if (node.IsLoaded || !node.IsDirectory) return;
-        if (string.IsNullOrWhiteSpace(ImagePath) || !File.Exists(ImagePath)) return;
+        (string path, int partition) = Ufs2Image.CheckIsPartitionPath(ImagePath);
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
         if (!_expandingNodes.Add(node.InodeNumber)) return;
 
         try
@@ -136,7 +133,8 @@ public partial class ContentBrowserViewModel(ObservableCollection<string> output
             ObservableCollection<FileTreeNodeItem> children = [];
             await Task.Run(() =>
             {
-                using var image = new Ufs2Image(ImagePath, readOnly: true);
+                (string path, int partition) = Ufs2Image.CheckIsPartitionPath(ImagePath);
+                using var image = new Ufs2Image(path, partition: partition, readOnly: true);
                 var entries = image.ListDirectory(node.InodeNumber);
                 foreach (var entry in entries)
                 {
@@ -178,7 +176,8 @@ public partial class ContentBrowserViewModel(ObservableCollection<string> output
     /// </summary>
     public async Task ExtractNodeAsync(FileTreeNodeItem node, string outputDir)
     {
-        if (string.IsNullOrWhiteSpace(ImagePath) || !File.Exists(ImagePath)) return;
+        (string path, int partition) = Ufs2Image.CheckIsPartitionPath(ImagePath);
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
 
         IsRunning = true;
         _outputLog.Add($"[Browser] Extracting '{node.FullPath}' to '{outputDir}'...");
@@ -186,7 +185,8 @@ public partial class ContentBrowserViewModel(ObservableCollection<string> output
         {
             await Task.Run(() =>
             {
-                using var image = new Ufs2Image(ImagePath, readOnly: true);
+                (string path, int partition) = Ufs2Image.CheckIsPartitionPath(ImagePath);
+                using var image = new Ufs2Image(path, partition: partition, readOnly: true);
                 image.Extract(node.FullPath, outputDir);
             });
             _outputLog.Add($"[Browser] Successfully extracted '{node.FullPath}' to '{outputDir}'.");

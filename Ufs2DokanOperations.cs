@@ -21,9 +21,9 @@ namespace UFS2Tool
     /// <param name="imagePath">Path to the UFS1/UFS2 filesystem image.</param>
     /// <param name="readOnly">Mount as read-only.</param>
     [SupportedOSPlatform("windows")]
-    public class Ufs2DokanOperations(string imagePath, bool readOnly) : IDokanOperations, IDisposable
+    public class Ufs2DokanOperations(string imagePath, bool readOnly, int partition) : IDokanOperations, IDisposable
     {
-        private readonly Ufs2Image _image = new(imagePath, readOnly: readOnly);
+        private readonly Ufs2Image _image = new(imagePath, readOnly: readOnly, partition: partition);
         private readonly object _lock = new();
         private readonly bool _readOnly = readOnly;
 

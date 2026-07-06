@@ -3,6 +3,7 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using UFS2Tool.GUI.Services;
 
@@ -61,6 +62,7 @@ public partial class FilesystemOperationsViewModel(ObservableCollection<string> 
 
     public ObservableCollection<DirectoryEntryItem> DirectoryEntries { get; } = [];
 
+
     [RelayCommand]
     private async Task ShowInfoAsync()
     {
@@ -72,7 +74,8 @@ public partial class FilesystemOperationsViewModel(ObservableCollection<string> 
             string info = "";
             await Task.Run(() =>
             {
-                using var image = new Ufs2Image(ImagePath, readOnly: true);
+                (string path, int partition) = Ufs2Image.CheckIsPartitionPath(ImagePath);
+                using var image = new Ufs2Image(path, partition: partition, readOnly: true);
                 info = image.GetInfo();
             });
             SuperblockInfo = info;
@@ -98,7 +101,8 @@ public partial class FilesystemOperationsViewModel(ObservableCollection<string> 
             string report = "";
             await Task.Run(() =>
             {
-                using var image = new Ufs2Image(ImagePath, readOnly: true);
+                (string path, int partition) = Ufs2Image.CheckIsPartitionPath(ImagePath);
+                using var image = new Ufs2Image(path, partition: partition, readOnly: true);
                 uint dirInode = string.IsNullOrWhiteSpace(FsPath) || FsPath == "/"
                     ? Ufs2Constants.RootInode
                     : image.ResolvePath(FsPath);
@@ -160,7 +164,8 @@ public partial class FilesystemOperationsViewModel(ObservableCollection<string> 
             string extractType = "";
             await Task.Run(() =>
             {
-                using var image = new Ufs2Image(ImagePath, readOnly: true);
+                (string path, int partition) = Ufs2Image.CheckIsPartitionPath(ImagePath);
+                using var image = new Ufs2Image(path, partition: partition, readOnly: true);
                 string targetPath = string.IsNullOrWhiteSpace(FsPath) ? "/" : FsPath;
                 var inode = image.ReadInode(image.ResolvePath(targetPath));
                 extractType = inode.IsDirectory ? "directory" : "file";
@@ -374,7 +379,8 @@ public partial class FilesystemOperationsViewModel(ObservableCollection<string> 
             string statInfo = "";
             await Task.Run(() =>
             {
-                using var image = new Ufs2Image(ImagePath, readOnly: true);
+                (string path, int partition) = Ufs2Image.CheckIsPartitionPath(ImagePath);
+                using var image = new Ufs2Image(path, partition: partition, readOnly: true);
                 statInfo = image.GetStat(FsPath);
             });
             SuperblockInfo = statInfo;
@@ -406,7 +412,8 @@ public partial class FilesystemOperationsViewModel(ObservableCollection<string> 
             string report = "";
             await Task.Run(() =>
             {
-                using var image = new Ufs2Image(ImagePath, readOnly: true);
+                (string path, int partition) = Ufs2Image.CheckIsPartitionPath(ImagePath);
+                using var image = new Ufs2Image(path, partition: partition, readOnly: true);
                 var results = image.Find(FindPattern, startPath, typeFilter);
 
                 var sb = new System.Text.StringBuilder();
@@ -454,7 +461,8 @@ public partial class FilesystemOperationsViewModel(ObservableCollection<string> 
             string report = "";
             await Task.Run(() =>
             {
-                using var image = new Ufs2Image(ImagePath, readOnly: true);
+                (string path, int partition) = Ufs2Image.CheckIsPartitionPath(ImagePath);
+                using var image = new Ufs2Image(path, partition: partition, readOnly: true);
                 var entries = image.DiskUsage(targetPath);
 
                 var sb = new System.Text.StringBuilder();

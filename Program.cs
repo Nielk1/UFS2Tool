@@ -1810,7 +1810,7 @@ namespace Ufs2Tool
             // the primary location (matches FreeBSD fsck_ffs(8) -b behavior).
             bool readOnly = nflag;
             using var image = altSuperblock >= 0
-                ? new Ufs2Image(target, readOnly: readOnly, altSuperblockSector: altSuperblock)
+                ? new Ufs2Image(target, readOnly: readOnly, altSuperblockSector: altSuperblock, partition: -1)
                 : new Ufs2Image(target, readOnly: readOnly);
 
             if (altSuperblock >= 0)
@@ -2581,10 +2581,11 @@ namespace Ufs2Tool
             string imagePath = positional[0];
             string mountPoint = positional[1];
 
+            (string imagePath2, int partition) = Ufs2Image.CheckIsPartitionPath(imagePath);
             // Validate image path
-            if (!File.Exists(imagePath))
+            if (!File.Exists(imagePath2))
             {
-                Console.Error.WriteLine($"Error: Image file '{imagePath}' not found.");
+                Console.Error.WriteLine($"Error: Image file '{imagePath2}' not found.");
                 return 1;
             }
 
@@ -2606,7 +2607,7 @@ namespace Ufs2Tool
             // Validate the UFS image before mounting
             try
             {
-                using var testImage = new Ufs2Image(imagePath, readOnly: true);
+                using var testImage = new Ufs2Image(imagePath2, partition: partition, readOnly: true);
                 string fsType = testImage.Superblock.IsUfs1 ? "UFS1" : "UFS2";
                 if (verbose)
                 {
@@ -2636,7 +2637,7 @@ namespace Ufs2Tool
 
             try
             {
-                using var dokanOps = new Ufs2DokanOperations(imagePath, readOnly);
+                using var dokanOps = new Ufs2DokanOperations(imagePath2, readOnly, partition);
                 DokanNet.Logging.ILogger dokanLogger = verbose
                     ? new DokanNet.Logging.ConsoleLogger("[Dokan] ")
                     : new DokanNet.Logging.NullLogger();

@@ -397,7 +397,7 @@ namespace UFS2Tool.Tests
                 }
 
                 using var alt = new Ufs2Image(altPath, readOnly: true,
-                    altSuperblockSector: backupSbSector);
+                    altSuperblockSector: backupSbSector, partition: -1);
 
                 Assert.True(alt.Superblock.IsValid);
                 Assert.Equal(primary.Magic, alt.Superblock.Magic);
@@ -429,7 +429,7 @@ namespace UFS2Tool.Tests
             // A sector well beyond the end of the 64 MB image.
             long bogusSector = (200L * 1024 * 1024) / 512;
             Assert.ThrowsAny<Exception>(() =>
-                new Ufs2Image(_imagePath, readOnly: true, altSuperblockSector: bogusSector));
+                new Ufs2Image(_imagePath, readOnly: true, altSuperblockSector: bogusSector, partition: -1));
         }
     }
 }
