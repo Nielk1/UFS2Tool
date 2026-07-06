@@ -8,7 +8,7 @@ namespace UFS2Tool
     /// </summary>
     public class Ufs2Image : IDisposable
     {
-        private FileStream _stream;
+        private Stream _stream;
         private BinaryReader _reader;
         private BinaryWriter? _writer;
 
@@ -19,6 +19,7 @@ namespace UFS2Tool
 
         public Ufs2Superblock Superblock { get; private set; } = null!;
         public string ImagePath { get; }
+        public int Partition { get; }
         public bool IsReadOnly { get; }
 
         /// <summary>
@@ -26,8 +27,8 @@ namespace UFS2Tool
         /// </summary>
         public TextWriter? Output { get; set; }
 
-        public Ufs2Image(string imagePath, bool readOnly = false)
-            : this(imagePath, readOnly, altSuperblockSector: -1)
+        public Ufs2Image(string imagePath, bool readOnly = false, int partition = -1)
+            : this(imagePath, readOnly, partition, altSuperblockSector: -1)
         {
         }
 
@@ -39,13 +40,23 @@ namespace UFS2Tool
         /// <paramref name="altSuperblockSector"/> is negative the primary superblock
         /// at <see cref="Ufs2Constants.SuperblockOffset64K"/> is used.
         /// </summary>
-        public Ufs2Image(string imagePath, bool readOnly, long altSuperblockSector)
+        public Ufs2Image(string imagePath, bool readOnly, int partition, long altSuperblockSector)
         {
             ImagePath = imagePath;
+            Partition = partition;
             IsReadOnly = readOnly;
+
+            if (Partition >= 0 && !readOnly)
+                throw new InvalidOperationException("Partition reads must be readOnly");
 
             var access = readOnly ? FileAccess.Read : FileAccess.ReadWrite;
             _stream = new FileStream(imagePath, FileMode.Open, access);
+
+            if (Partition >= 0)
+            {
+                _stream = GetPartitionStream(_stream, imagePath, partition);
+            }
+
             _reader = new BinaryReader(_stream);
             if (!readOnly)
                 _writer = new BinaryWriter(_stream);
@@ -77,6 +88,80 @@ namespace UFS2Tool
                 _stream.Dispose();
                 throw;
             }
+        }
+
+        public static (string ImagePath, int Partition) CheckIsPartitionPath(string path)
+        {
+            if (!File.Exists(path))
+            {
+                string ParentImagePath = Path.GetDirectoryName(path);
+                string Partition = Path.GetFileName(path);
+                if (!File.Exists(ParentImagePath))
+                    return (path, -1);
+
+                int PartitionIndex = -1;
+                if (!int.TryParse(Partition, out PartitionIndex) || PartitionIndex < 0)
+                    return (path, -1);
+
+                return (ParentImagePath, PartitionIndex);
+            }
+            return (path, -1);
+        }
+        private Stream GetPartitionStream(Stream input, string imagePath, int partition)
+        {
+            BinaryReader reader = new BinaryReader(input);
+            input.Seek(Ufs2Constants.DefaultSectorSize * 1, SeekOrigin.Begin);
+            UInt32 magic = reader.ReadUInt32();
+            if (magic != Ufs2Constants.DiskMagic)
+                throw new InvalidOperationException("File is not \"Dangerous Dedicated\" DISKMAGIC");
+
+            // TODO extract this out to a partition data function and add a tab to the UI to let you view partition information
+            input.Seek(0x90, SeekOrigin.Current); // Move to partition table
+            for (int i = 0; i < 8; i++)
+            {
+                UInt32 size = reader.ReadUInt32();
+                UInt32 offset = reader.ReadUInt32();
+                input.Seek(4, SeekOrigin.Current);
+                byte fstype = reader.ReadByte();
+                input.Seek(1, SeekOrigin.Current);
+                input.Seek(2, SeekOrigin.Current);
+
+                string fstypeName = fstype switch
+                {
+                    0 => "unused",
+                    1 => "swap",
+                    2 => "Version_6",
+                    3 => "Version_7",
+                    4 => "System_V",
+                    5 => "4.1BSD",
+                    6 => "Eighth_Edition",
+                    7 => "4.2BSD",
+                    8 => "MSDOS",
+                    9 => "4.4LFS",
+                    10 => "unknown",
+                    11 => "HPFS",
+                    12 => "ISO9660",
+                    13 => "boot",
+                    14 => "ADOS",
+                    15 => "HFS",
+                    16 => "FILECORE",
+                    17 => "Linux_Ext2",
+                    18 => "NTFS",
+                    19 => "RAID",
+                    20 => "ccd",
+                    21 => "jfs",
+                    22 => "Apple_UFS",
+                    _ => "???"
+                };
+
+                // spit out the bounded stream here, if we are using this for an info function this wouldn't be there
+                if (i == partition)
+                    return new WindowedReadOnlyStream(input, offset * (long)Ufs2Constants.DefaultSectorSize, size * (long)Ufs2Constants.DefaultSectorSize);
+            }
+
+            throw new InvalidOperationException("Parition index not found.");
+
+            // closing the reader closes the stream, so don't close it
         }
 
         private bool CheckForSuperblock(long offset)

@@ -13,6 +13,8 @@ namespace UFS2Tool
         public const int Ufs1Magic = 0x00011954;        // UFS1 magic number (FS_UFS1_MAGIC)
         public const int Ufs2Magic = 0x19540119;        // UFS2 magic number (FS_UFS2_MAGIC)
         public const int CgMagic = 0x090255;            // Cylinder group magic (CG_MAGIC)
+        public const uint DiskMagic = 0x82564557;       // WEV, AKA DISKMAGIC
+           
 
         public const int SuperblockOffsetEmbed = 0;     // superblock at start (Tiny/Embedded)
         public const int SuperblockOffset8K = 8192;     // SBLOCK_UFS1 superblock offset (8 KB)
